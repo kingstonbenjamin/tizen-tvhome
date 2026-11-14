@@ -13,12 +13,12 @@ A cinematic home screen for Samsung Tizen TVs, run as a [TizenBrew](https://gith
 - Light: plain JavaScript, no fonts, libraries or images in the package
 - No self-update: the TV runs exactly the version you add
 
-Status: 0.1.1, written for a 2018 TV (Tizen 4.0) and running on one.
+Status: 0.1.2, written for a 2018 TV (Tizen 4.0) and running on one.
 
 ## Install
 
 1. Install TizenBrew on the TV ([guide](https://github.com/reisxd/TizenBrew/blob/main/docs/README.md)).
-2. In TizenBrew open **Module Manager → Add GitHub Module** and enter `kingstonbenjamin/tvhome`. Only tested releases are pushed to `main`; add `@v0.1.1` to pin an exact version.
+2. In TizenBrew open **Module Manager → Add GitHub Module** and enter `kingstonbenjamin/tvhome`. Only tested releases are pushed to `main`; add `@v0.1.2` to pin an exact version.
 3. Open **Home** from TizenBrew's module list.
 
 ## Set up from your phone

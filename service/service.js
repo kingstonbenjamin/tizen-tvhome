@@ -391,7 +391,7 @@ function jfPlay(t, cb) {
   jfUser(function (err, uid) {
     if (err) return cb(err);
     var sid = rand();
-    var src = config.jfUrl + '/Videos/' + t.id + '/master.m3u8?MediaSourceId=' + t.id + '&VideoCodec=h264&AudioCodec=aac,mp3&MaxStreamingBitrate=12000000' +
+    var src = config.jfUrl + '/Videos/' + t.id + '/master.m3u8?MediaSourceId=' + t.id + '&VideoCodec=h264&AudioCodec=aac,mp3,ac3&MaxStreamingBitrate=40000000&AllowVideoStreamCopy=true&AllowAudioStreamCopy=true&EnableAutoStreamCopy=true' +
       '&PlaySessionId=' + sid + '&DeviceId=tvhome&ApiKey=' + encodeURIComponent(config.jfKey) + (t.pos ? '&StartTimeTicks=' + t.pos : '');
     var key = remember({ kind: 'jfsession', id: t.id, sid: sid, runtime: t.runtime || 0 });
     request('POST', config.jfUrl + '/Sessions/Playing', jfHeaders(), { ItemId: t.id, MediaSourceId: t.id, PlaySessionId: sid, PositionTicks: t.pos || 0, CanSeek: true, PlayMethod: 'Transcode' }, function () {});
@@ -446,7 +446,8 @@ function archivePlay(t, cb) {
   request('GET', 'https://archive.org/metadata/' + t.id + '/files', {}, null, function (err, j) {
     if (err) return cb(err);
     var files = j && j.result || [];
-    var mp4 = files.filter(function (f) { return /\.mp4$/i.test(f.name) && !/\.ia\.mp4$/i.test(f.name); })[0] || files.filter(function (f) { return /\.mp4$/i.test(f.name); })[0];
+    // The largest MP4 is the best copy; "_512kb.mp4" is the archive's small preview.
+    var mp4 = files.filter(function (f) { return /\.mp4$/i.test(f.name); }).sort(function (a, b) { return num(b.size) - num(a.size); })[0];
     if (!mp4) return cb(new Error('no playable file'));
     cb(null, { url: 'https://archive.org/download/' + t.id + '/' + encodeURIComponent(mp4.name), live: false, start: 0 });
   }, { insecure: true });
@@ -464,10 +465,12 @@ function parseM3u(text, lang) {
   for (var i = 0; i < lines.length; i++) {
     var l = lines[i].trim();
     if (l.indexOf('#EXTINF') === 0) {
-      var name = l.slice(l.lastIndexOf(',') + 1).replace(/\s*\(\d+p\)/g, '').replace(/\s*\[[^\]]*\]/g, '').trim();
+      var title = l.slice(l.lastIndexOf(',') + 1);
+      var res = parseInt((title.match(/\((\d{3,4})p\)/) || [])[1], 10) || 0;
+      var name = title.replace(/\s*\(\d+p\)/g, '').replace(/\s*\[[^\]]*\]/g, '').trim();
       var logo = (l.match(/tvg-logo="([^"]*)"/) || [])[1] || '';
       var groups = ((l.match(/group-title="([^"]*)"/) || [])[1] || 'General').split(';').map(function (g) { g = g.trim(); return !g || g === 'Undefined' ? 'General' : str(g, 40); });
-      meta = { name: str(name, 80) || 'Channel', logo: webUrl(logo), group: groups[0], groups: groups, lang: lang };
+      meta = { name: str(name, 80) || 'Channel', logo: webUrl(logo), group: groups[0], groups: groups, lang: lang, res: res };
     } else if (meta && /^https?:\/\//i.test(l)) {
       meta.url = l; meta.id = lang + out.length; out.push(meta); meta = null;
     } else if (l && l.charAt(0) !== '#') meta = null;
@@ -519,7 +522,7 @@ function probe(ch, done) {
 function cardForChannel(ch) {
   // One key per channel, so repeated guide polls don't grow the key map.
   if (!ch.key || !targets[ch.key]) ch.key = remember({ kind: 'live', url: ch.url, name: ch.name, group: ch.group, lang: ch.lang });
-  return { key: ch.key, title: ch.name,
+  return { key: ch.key, title: ch.name, res: ch.res ? (ch.res >= 2000 ? '4K' : ch.res >= 1000 ? '1080p' : ch.res + 'p') : '',
     sub: LANG_NAME[ch.lang] + ' · ' + ch.group, logo: ch.logo, source: 'Live', action: 'play', live: true };
 }
 
@@ -537,6 +540,8 @@ function liveCategory(id, cb) {
       pool(pending, 12, probe, function () { checking[id] = false; });
     }
     var ok = list.filter(function (ch) { var h = health[ch.url]; return h && h.ok && Date.now() - h.at < HEALTH_TTL; });
+    // Sharpest first; channels without a label sit with the 720p ones.
+    ok.sort(function (a, b) { return (b.res || 720) - (a.res || 720) || (a.id < b.id ? -1 : 1); });
     cb(null, { total: list.length, checked: list.length - pending.length, done: !pending.length, items: ok.map(cardForChannel) });
   });
 }
@@ -663,7 +668,20 @@ function saveSetup(body, res) {
 
 // --- server -----------------------------------------------------------------
 
-http.createServer(function (req, res) {
+var serviceError = '';
+
+var server = http.createServer(function (req, res) {
+  // WHY: this code runs inside TizenBrew's own background process, so an
+  // uncaught error here would take TizenBrew down with it ("unable to load page")
+  try { handle(req, res); } catch (e) {
+    serviceError = e && e.message || String(e);
+    try { send(res, 500, { error: 'internal error' }); } catch (e2) { /* response already sent */ }
+  }
+});
+server.on('error', function (e) { serviceError = e && (e.code || e.message) || 'server error'; });
+server.listen(PORT, '0.0.0.0');
+
+function handle(req, res) {
   var u = url.parse(req.url, true), p = u.pathname, q = u.query;
 
   if (p === '/setup' && req.method === 'GET') return sendHtml(res, 200, setupPage(''));
@@ -704,7 +722,7 @@ http.createServer(function (req, res) {
     });
   }
   if (p === '/switches') { config.samsungFeed = q.feed !== '0'; config.haOff = q.ha === '0'; mediaAt = 0; haCache = null; return ok(); }
-  if (p === '/diag') return ok({ feed: feedDiag, node: typeof process !== 'undefined' ? process.version : '', tizen: !!hasTizen() });
+  if (p === '/diag') return ok({ error: serviceError, feed: feedDiag, node: typeof process !== 'undefined' ? process.version : '', tizen: !!hasTizen() });
   if (p === '/ha') return haValues(reply);
   if (p === '/ha/action') return haAction(String(q.do || ''), q.value, reply);
   if (p === '/media') return media(q.force === '1', ok);
@@ -739,4 +757,4 @@ http.createServer(function (req, res) {
   if (p === '/open') return t && t.kind === 'samsung' ? openSamsung(t, reply) : fail(new Error('item expired, try again'));
   if (p === '/inputs') return inputs(ok);
   send(res, 404, { error: 'not found' }, origin);
-}).listen(PORT, '0.0.0.0');
+}

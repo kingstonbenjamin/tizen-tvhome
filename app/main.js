@@ -253,7 +253,7 @@
     var d = el('div', 'tile'), clip = el('div', 'clip'), lg = el('div', 'logo');
     if (it.logo) bgUrl(lg, it.logo); else lg.textContent = initials(it.title);
     clip.appendChild(lg);
-    clip.appendChild(el('span', 'chtag live', 'LIVE'));
+    clip.appendChild(el('span', 'chtag live', 'LIVE' + (it.res ? ' · ' + it.res : '')));
     clip.appendChild(el('div', 'chname', it.title));
     clip.appendChild(el('div', 'chsub', it.sub || ''));
     d.appendChild(clip);
@@ -734,11 +734,20 @@
         every(5000, pollConfig);
       });
     }).catch(function () {
+      if (location.port === '8081') {
+        // On the TV: the service should be there; sample data would only mislead.
+        $('kick').textContent = 'TV Home';
+        $('title').textContent = 'Starting up';
+        $('meta').textContent = "The launcher's service isn't answering. If this stays, unplug the TV for 15 seconds and open Home again.";
+        return setTimeout(start, 5000);
+      }
       preview = true;
       $('mode').textContent = 'PREVIEW · SAMPLE DATA · PRESS S FOR SETTINGS';
       $('phone').textContent = 'shown on the TV';
       applyConfig(stored);
     });
+    if (start.once) return; // retries must not stack up the timers below
+    start.once = true;
     every(60000, loadHa);
     every(120000, function () { loadMedia(false); });
     every(60000, loadInputs);
