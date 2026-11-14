@@ -46,23 +46,12 @@
     <div class="gk" id="bkeys"></div>
   </div>
 
-  <!-- player -->
-  <div class="ov player" id="player">
-    <video id="video" preload="none"></video>
-    <div class="banner" id="banner">
-      <div class="lg" id="plogo"></div>
-      <div class="bt"><b id="ptitle"></b><span id="psub"></span></div>
-      <div class="pbar" id="pbar"><i id="pbari"></i></div>
-      <div class="nav" id="pkeys"></div>
-    </div>
-    <div class="pmsg" id="pmsg"></div>
-  </div>
-
   <!-- settings -->
   <div class="ov dim" id="settings"><div class="sp">
     <h3>Settings</h3>
     <div class="row"><span>Set up from your phone</span><span id="phone">Starting&hellip;</span></div>
     <div class="row"><span>Code</span><span class="code" id="code">&ndash;</span></div>
+    <div class="row"><span>Check</span><span id="diag">&ndash;</span></div>
     <div class="sw" id="switches">
       <div data-act="toggle" data-key="ha">Home Assistant<b id="v-ha"></b></div>
       <div data-act="toggle" data-key="notices">HA notifications<b id="v-notices"></b></div>
@@ -83,6 +72,19 @@
   </div></div>
 
   <div id="toast"></div>
+</div>
+<!-- player: outside #stage so the video fills the real screen, whatever size the TV reports -->
+<div class="player" id="player">
+  <video id="video" preload="none"></video>
+  <div id="playerui">
+    <div class="banner" id="banner">
+      <div class="lg" id="plogo"></div>
+      <div class="bt"><b id="ptitle"></b><span id="psub"></span></div>
+      <div class="pbar" id="pbar"><i id="pbari"></i></div>
+      <div class="nav" id="pkeys"></div>
+    </div>
+    <div class="pmsg" id="pmsg"></div>
+  </div>
 </div>
 <script src="main.js"></script>
 </body>

@@ -101,8 +101,10 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 .gk { position: absolute; left: 500px; bottom: 36px; font-size: 17px; color: var(--dim); }
 .gk b { color: var(--fg); border: 1px solid var(--faint); border-radius: 5px; padding: 2px 8px; margin: 0 6px 0 14px; }
 
-.player { background: #000; }
-#video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; }
+.player { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none; z-index: 50; background: #000; overflow: hidden; }
+.player.on { display: block; }
+#video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
+#playerui { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 .banner { position: absolute; left: 96px; right: 96px; bottom: 64px; display: flex; align-items: center; padding: 24px 30px; border-radius: 16px; background: rgba(7,8,12,.88); color: #f4f5f8; transition: opacity .3s; }
 .banner.hide { opacity: 0; }
 .banner .lg { width: 72px; height: 72px; border-radius: 36px; background: rgba(255,255,255,.1) center / 70% no-repeat; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; margin-right: 26px; flex: none; }
@@ -119,7 +121,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 .sp.small { width: auto; }
 .sp h3 { font-size: 34px; font-weight: 800; letter-spacing: -1px; margin-bottom: 22px; }
 .row { display: flex; justify-content: space-between; padding: 17px 0; border-top: 1px solid var(--faint); font-size: 22px; }
-.row span:last-child { color: var(--dim); }
+.row span:last-child { color: var(--dim); max-width: 760px; text-align: right; }
 .row .code { font-size: 38px; letter-spacing: .24em; color: var(--hot) !important; font-variant-numeric: tabular-nums; }
 .sw { display: flex; flex-wrap: wrap; margin-top: 22px; }
 .sw div { padding: 14px 22px; margin: 0 16px 16px 0; border-radius: 10px; background: var(--faint); font-size: 19px; }

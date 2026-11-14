@@ -156,6 +156,12 @@
     { cat: 'live:eng:Series', title: 'Series channels', sub: 'Live · English' },
     { cat: 'archive', title: 'Free classics', sub: 'On demand · English' }
   ];
+  var JF_CATS = [
+    { cat: 'tamil', title: 'Tamil Movies', sub: 'Jellyfin library' },
+    { cat: 'english', title: 'English Movies', sub: 'Jellyfin library' },
+    { cat: 'hindi', title: 'Hindi Movies', sub: 'Jellyfin library' },
+    { cat: 'shows', title: 'Shows', sub: 'Jellyfin library' }
+  ];
   var shelves = [], t = 0, c = 0, mem = {}, current = null, editing = null;
 
   function buildShelves() {
@@ -176,7 +182,12 @@
       out.push({ id: 'live', name: 'LIVE TV', items: lv });
       out.push({ id: 'movies', name: 'MOVIES', items: MOVIE_CATS.map(function (m) { return { type: 'guide', mode: 'movies', cat: m.cat, title: m.title, sub: m.sub, key: 'g:' + m.cat }; }) });
     }
-    if (data.latest.length) out.push({ id: 'new', name: 'NEW ON JELLYFIN', items: data.latest.map(function (x) { var y = {}; for (var k in x) y[k] = x[k]; y.type = 'card'; y.shelf = 'New on Jellyfin'; return y; }) });
+    if (data.latest.length || cfg.jfUrl) {
+      var jf = data.latest.map(function (x) { var y = {}; for (var k in x) y[k] = x[k]; y.type = 'card'; y.shelf = 'New on Jellyfin'; return y; });
+      if (jf.length) jf.push({ type: 'sep' });
+      JF_CATS.forEach(function (m) { jf.push({ type: 'guide', mode: 'jellyfin', cat: m.cat, title: m.title, sub: m.sub, key: 'g:jf:' + m.cat }); });
+      out.push({ id: 'jellyfin', name: 'JELLYFIN', items: jf });
+    }
     var h = data.ha;
     if (prefs.ha && h && (h.control || h.values.length)) {
       var home = [];
@@ -294,7 +305,7 @@
     else if (it.type === 'settings') { kick = 'TV Home'; title = 'Settings'; meta = 'Phone setup · Home Assistant · Live TV · theme'; keys = ['OK', 'Open']; }
     else if (it.type === 'input') { kick = 'Input'; title = it.title; meta = (it.connected === true ? 'Something is connected' : it.connected === false ? 'Nothing connected' : 'Input') + ' · press SOURCE on the remote to switch'; }
     else if (it.type === 'recent') { kick = 'Live · ' + (it.sub || ''); title = it.title; meta = 'Watched recently'; keys = ['OK', 'Watch live']; }
-    else if (it.type === 'guide') { kick = it.mode === 'live' ? 'Live TV' : 'Movies'; title = it.title; meta = it.sub; keys = ['OK', 'Open']; }
+    else if (it.type === 'guide') { kick = it.mode === 'live' ? 'Live TV' : it.mode === 'jellyfin' ? 'Jellyfin' : 'Movies'; title = it.title; meta = it.sub; keys = ['OK', 'Open']; }
     else if (it.type === 'power') { kick = 'Home Assistant · ' + it.sub; title = it.title; meta = data.ha && data.ha.control ? 'Mode ' + data.ha.control.mode : ''; keys = ['OK', it.on ? 'Turn off' : 'Turn on']; }
     else if (it.type === 'setpoint') { kick = 'Home Assistant · ' + (data.ha.control.name); title = (editing != null ? editing : data.ha.control.target) + '°'; meta = 'Set point'; keys = editing != null ? ['◀ ▶', 'Change', 'OK', 'Save', 'BACK', 'Cancel'] : ['OK', 'Change']; }
     else if (it.type === 'reading') { kick = 'Home Assistant'; title = it.title; meta = it.sub; }
@@ -357,14 +368,14 @@
 
   function openBrowse(mode, catId, label) {
     B = { mode: mode, cats: [], ci: 0, sel: -1, items: [], area: 'grid', gi: 0, top: 0, total: 0, done: true, poll: null, req: 0 };
-    $('btitle').textContent = mode === 'live' ? 'Live TV' : mode === 'movies' ? 'Movies' : label || 'Episodes';
-    $('bsub').textContent = mode === 'live' ? 'Free Tamil & English channels · only channels that answer' : mode === 'movies' ? 'Movie channels and free classics' : '';
+    $('btitle').textContent = mode === 'live' ? 'Live TV' : mode === 'movies' ? 'Movies' : mode === 'jellyfin' ? 'Jellyfin' : label || 'Episodes';
+    $('bsub').textContent = mode === 'live' ? 'Free Tamil & English channels · only channels that answer' : mode === 'movies' ? 'Movie channels and free classics' : mode === 'jellyfin' ? 'Your library on the NAS' : '';
     clear($('bkeys'));
     [['OK', 'Watch'], ['◀', 'Categories'], ['BACK', 'Home']].forEach(function (k) { $('bkeys').appendChild(el('b', null, k[0])); $('bkeys').appendChild(document.createTextNode(k[1])); });
     openOverlay('browse');
     if (mode === 'series') { B.cats = [{ id: catId, name: label || 'Episodes', count: '' }]; renderCats(); return pickCat(0); }
-    if (mode === 'movies') {
-      B.cats = MOVIE_CATS.map(function (m) { return { id: m.cat, name: m.title, count: '' }; });
+    if (mode === 'movies' || mode === 'jellyfin') {
+      B.cats = (mode === 'movies' ? MOVIE_CATS : JF_CATS).map(function (m) { return { id: m.cat, name: m.title, count: '' }; });
       renderCats();
       return pickCat(Math.max(0, indexOfCat(catId)));
     }
@@ -430,7 +441,13 @@
   var COLS = 5, CELL_W = 270, CELL_H = 162, ROWS = 5;
   function renderGrid() {
     var g = clear($('grid'));
-    if (!B.items.length) { g.appendChild(el('div', 'empty', B.err ? 'Could not load: ' + B.err : B.done ? 'Nothing here yet.' : 'Checking which channels answer…')); B.err = null; return; }
+    if (!B.items.length) {
+      g.appendChild(el('div', 'empty', B.err ? 'Could not load: ' + B.err : B.done ? 'Nothing here yet.' : 'Checking which channels answer…'));
+      B.err = null;
+      // WHY: an empty grid has nothing to focus, so the remote would seem dead
+      if (B.area === 'grid') { B.area = 'cats'; B.ci = B.sel; renderCats(); }
+      return;
+    }
     B.gi = Math.min(B.gi, B.items.length - 1);
     var row = Math.floor(B.gi / COLS);
     if (row < B.top) B.top = row; else if (row >= B.top + ROWS) B.top = row - ROWS + 1;
@@ -447,14 +464,19 @@
   function browseKey(k) {
     if (B.area === 'cats') {
       if (k === 38 || k === 40) { var i = B.ci + (k === 40 ? 1 : -1); while (B.cats[i] && B.cats[i].sec) i += (k === 40 ? 1 : -1); if (B.cats[i]) { B.ci = i; renderCats(); } }
-      else if (k === 13 || k === 39) { if (B.ci !== B.sel) pickCat(B.ci); B.area = 'grid'; renderCats(); renderGrid(); }
+      else if (k === 13 || k === 39) { if (B.ci !== B.sel) pickCat(B.ci); if (B.items.length) { B.area = 'grid'; renderCats(); renderGrid(); } }
       return;
     }
     if (k === 37) { if (B.gi % COLS === 0) { B.area = 'cats'; B.ci = B.sel; renderCats(); } else B.gi--; }
     else if (k === 39) B.gi = Math.min(B.items.length - 1, B.gi + 1);
     else if (k === 38) B.gi = Math.max(0, B.gi - COLS);
     else if (k === 40) B.gi = Math.min(B.items.length - 1, B.gi + COLS);
-    else if (k === 13) { var it = B.items[B.gi]; if (!it) return; return play(it, B.items, B.gi); }
+    else if (k === 13) {
+      var it = B.items[B.gi];
+      if (!it) return;
+      if (it.action === 'browse') return openBrowse('series', 'series:' + it.key, it.title);
+      return play(it, B.items, B.gi);
+    }
     renderGrid();
   }
 
@@ -577,7 +599,7 @@
     ['browse', 'player', 'settings', 'menu'].forEach(function (o) { $(o).className = $(o).className.replace(/ on\b/g, ''); });
     overlay = id; sw = 0;
     $(id).className += ' on';
-    if (id === 'settings') paintSwitches();
+    if (id === 'settings') { paintSwitches(); diag(); }
     if (id === 'menu') paintMenu();
   }
 
@@ -596,6 +618,16 @@
     $('v-theme').textContent = prefs.theme === 'day' ? 'Day' : 'Night';
     var b = $('switches').children;
     for (var i = 0; i < b.length; i++) b[i].className = i === sw ? 'f' : '';
+  }
+
+  function diag() {
+    var screen = 'Screen ' + window.innerWidth + '×' + window.innerHeight + (window.devicePixelRatio && window.devicePixelRatio !== 1 ? ' @' + window.devicePixelRatio + 'x' : '');
+    $('diag').textContent = screen;
+    if (preview) return;
+    api('/diag').then(function (d) {
+      var feed = Object.keys(d.feed).map(function (k) { return k.split(' ')[0] + ': ' + d.feed[k]; }).join(' · ');
+      $('diag').textContent = screen + ' · Samsung feed ' + (feed || 'not asked yet');
+    }).catch(function () {});
   }
 
   function paintMenu() { var b = $('menubtns').children; for (var i = 0; i < b.length; i++) b[i].className = i === sw ? 'f' : ''; }
@@ -715,7 +747,11 @@
   }
 
   // WHY: on a computer the window is not 1920x1080, so scale the stage to fit
-  function fit() { var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080); $('stage').style.transform = s < 1 ? 'scale(' + s + ')' : ''; }
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080), tf = s !== 1 ? 'scale(' + s + ')' : '';
+    $('stage').style.transform = tf;
+    $('playerui').style.transform = tf;
+  }
   window.addEventListener('resize', fit);
 
   document.body.className = prefs.theme;

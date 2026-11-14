@@ -38,8 +38,10 @@ var targetCount = 0;
 // Store IDs key Samsung's feed; app IDs are what we launch. 2018-era TVs carry
 // older store IDs, so each app lists both.
 var APPS = {
-  youtube: { name: 'YouTube', ids: ['9Ur5IzDKqV.TizenYouTube'], store: ['111299001912'] },
-  netflix: { name: 'Netflix', ids: ['RN1MCdNq8t.Netflix', 'org.tizen.netflix-app'], store: ['11101200001', '3201907018807'] },
+  // The built-in apps come first: the store copies on a 2018 TV are older and
+  // either aren't signed in (YouTube) or crash (Netflix).
+  youtube: { name: 'YouTube', ids: ['com.samsung.tv.cobalt-yt', '9Ur5IzDKqV.TizenYouTube'], store: ['111299001912'] },
+  netflix: { name: 'Netflix', ids: ['org.tizen.netflix-app', 'RN1MCdNq8t.Netflix'], store: ['3201907018807', '11101200001'] },
   prime: { name: 'Prime Video', ids: ['evKhCgZelL.AmazonIgnitionLauncher2', 'org.tizen.primevideo'], store: ['3201512006785', '3201910019365'] }
 };
 var FEED = 'http://127.0.0.1:9013/?module=EBHelper&func=GetItems';
@@ -109,6 +111,9 @@ function readBody(req, cb) {
 }
 
 // GET/POST with timeout, redirect following and a size cap. raw=true returns text.
+// insecure=true skips certificate checks: only for public, credential-free data
+// (channel lists, stream checks, Internet Archive), because the TV's 2018 Node
+// doesn't trust today's certificate authorities.
 function request(method, target, headers, body, cb, opts) {
   opts = opts || {};
   var done = false, redirects = opts.redirects || 0;
@@ -119,10 +124,10 @@ function request(method, target, headers, body, cb, opts) {
   for (var k in (headers || {})) h[k] = headers[k];
   var payload = body == null ? null : JSON.stringify(body);
   if (payload) { h['Content-Type'] = 'application/json'; h['Content-Length'] = Buffer.byteLength(payload); }
-  var r = mod.request({ hostname: u.hostname, port: u.port, path: u.path, method: method, headers: h }, function (res) {
+  var r = mod.request({ hostname: u.hostname, port: u.port, path: u.path, method: method, headers: h, rejectUnauthorized: !opts.insecure }, function (res) {
     if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects < 4) {
       res.resume(); done = true;
-      return request(method, url.resolve(target, res.headers.location), headers, body, cb, { raw: opts.raw, peek: opts.peek, timeout: opts.timeout, redirects: redirects + 1 });
+      return request(method, url.resolve(target, res.headers.location), headers, body, cb, { raw: opts.raw, peek: opts.peek, timeout: opts.timeout, insecure: opts.insecure, redirects: redirects + 1 });
     }
     var d = '';
     res.setEncoding('utf8');
@@ -224,12 +229,15 @@ function haAction(what, value, cb) {
 // `payload` the app understands when opened with a PAYLOAD app-control.
 // Method learned from AeroTizen (MIT), createSamsungContinueWatchingProvider.ts.
 
+var feedDiag = {};
+
 function samsungFeed(appKey, cb) {
   var app = APPS[appKey], tried = 0;
   function next() {
     if (tried >= app.store.length) return cb([]);
     var storeId = app.store[tried++];
     request('GET', FEED + '&_k=' + rand(), { app_id: storeId }, null, function (err, records) {
+      feedDiag[app.name + ' ' + storeId] = err ? err.message : Array.isArray(records) ? records.length + ' records' : 'not a list';
       if (err || !Array.isArray(records)) return next();
       var seen = {}, out = [];
       records.slice(0, 100).forEach(function (r) {
@@ -301,7 +309,7 @@ function jfCard(it, forget) {
   var ticks = num(it.RunTimeTicks), pos = num(ud.PlaybackPositionTicks);
   var wide = jfImage(it, true), poster = jfImage(it, false);
   return {
-    key: remember({ kind: 'jf', id: it.Id, type: it.Type, pos: pos }), source: 'Jellyfin',
+    key: remember({ kind: 'jf', id: it.Id, type: it.Type, pos: pos, runtime: ticks }), source: 'Jellyfin',
     title: cleanTitle(ep ? it.SeriesName : it.Name),
     sub: ep ? 'Season ' + (it.ParentIndexNumber || '?') + ' · Episode ' + (it.IndexNumber || '?') : String(it.ProductionYear || ''),
     pct: ud.PlayedPercentage ? Math.round(ud.PlayedPercentage) : 0,
@@ -385,19 +393,30 @@ function jfPlay(t, cb) {
     var sid = rand();
     var src = config.jfUrl + '/Videos/' + t.id + '/master.m3u8?MediaSourceId=' + t.id + '&VideoCodec=h264&AudioCodec=aac,mp3&MaxStreamingBitrate=12000000' +
       '&PlaySessionId=' + sid + '&DeviceId=tvhome&ApiKey=' + encodeURIComponent(config.jfKey) + (t.pos ? '&StartTimeTicks=' + t.pos : '');
-    var key = remember({ kind: 'jfsession', id: t.id, sid: sid });
+    var key = remember({ kind: 'jfsession', id: t.id, sid: sid, runtime: t.runtime || 0 });
     request('POST', config.jfUrl + '/Sessions/Playing', jfHeaders(), { ItemId: t.id, MediaSourceId: t.id, PlaySessionId: sid, PositionTicks: t.pos || 0, CanSeek: true, PlayMethod: 'Transcode' }, function () {});
     cb(null, { url: src, live: false, start: t.pos ? t.pos / 1e7 : 0, session: key, uid: uid });
   });
 }
 
+// Progress goes two ways: the session report (so Jellyfin shows "now playing")
+// and the user's own item data, because a session opened with an API key
+// belongs to no user and Jellyfin would otherwise save no resume position.
 function jfReport(key, event, seconds, paused, cb) {
   var s = targets[key];
   if (!s || s.kind !== 'jfsession') return cb(new Error('no session'));
-  var path = event === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress';
-  request('POST', config.jfUrl + path, jfHeaders(), { ItemId: s.id, MediaSourceId: s.id, PlaySessionId: s.sid, PositionTicks: Math.round(num(seconds) * 1e7), IsPaused: !!paused }, function (err) {
-    if (event === 'stop') mediaAt = 0;
-    cb(err);
+  var ticks = Math.round(num(seconds) * 1e7);
+  request('POST', config.jfUrl + (event === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress'), jfHeaders(),
+    { ItemId: s.id, MediaSourceId: s.id, PlaySessionId: s.sid, PositionTicks: ticks, IsPaused: !!paused }, function () {});
+  jfUser(function (err, uid) {
+    if (err) return cb(err);
+    var body = { PlaybackPositionTicks: ticks, LastPlayedDate: new Date().toISOString() };
+    if (s.runtime && ticks > s.runtime * 0.92) { body.Played = true; body.PlaybackPositionTicks = 0; }
+    if (ticks < 600000000 && !body.Played) return cb(null); // under a minute: don't add it to Continue
+    request('POST', config.jfUrl + '/UserItems/' + s.id + '/UserData?userId=' + uid, jfHeaders(), body, function (e) {
+      if (event === 'stop') mediaAt = 0;
+      cb(e);
+    });
   });
 }
 
@@ -413,24 +432,24 @@ function jfForget(t, cb) {
 
 function archiveBrowse(start, cb) {
   var page = Math.floor((start | 0) / 60) + 1;
-  getJson('https://archive.org/advancedsearch.php?q=collection%3Afeature_films+AND+mediatype%3Amovies&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=year&sort%5B%5D=downloads+desc&rows=60&page=' + page + '&output=json', {}, function (err, j) {
+  request('GET', 'https://archive.org/advancedsearch.php?q=collection%3Afeature_films+AND+mediatype%3Amovies&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=year&sort%5B%5D=downloads+desc&rows=60&page=' + page + '&output=json', {}, null, function (err, j) {
     if (err) return cb(err);
     var docs = j && j.response && j.response.docs || [];
     cb(null, { total: Math.min(600, j.response.numFound || 0), items: docs.filter(function (d) { return /^[A-Za-z0-9._-]{1,120}$/.test(d.identifier); }).map(function (d) {
       return { key: remember({ kind: 'archive', id: d.identifier }), source: 'Free classic', title: str(String(d.title || d.identifier), 120), sub: d.year ? String(d.year) : 'Public domain',
         poster: 'https://archive.org/services/img/' + d.identifier, img: 'https://archive.org/services/img/' + d.identifier, action: 'play' };
     }) });
-  });
+  }, { insecure: true });
 }
 
 function archivePlay(t, cb) {
-  getJson('https://archive.org/metadata/' + t.id + '/files', {}, function (err, j) {
+  request('GET', 'https://archive.org/metadata/' + t.id + '/files', {}, null, function (err, j) {
     if (err) return cb(err);
     var files = j && j.result || [];
     var mp4 = files.filter(function (f) { return /\.mp4$/i.test(f.name) && !/\.ia\.mp4$/i.test(f.name); })[0] || files.filter(function (f) { return /\.mp4$/i.test(f.name); })[0];
     if (!mp4) return cb(new Error('no playable file'));
     cb(null, { url: 'https://archive.org/download/' + t.id + '/' + encodeURIComponent(mp4.name), live: false, start: 0 });
-  });
+  }, { insecure: true });
 }
 
 // --- Live TV ----------------------------------------------------------------
@@ -463,7 +482,7 @@ function liveList(lang, cb) {
     if (err) return c ? cb(null, c.channels) : cb(err);
     live[lang] = { at: Date.now(), channels: parseM3u(text, lang) };
     cb(null, live[lang].channels);
-  }, { raw: true, timeout: 20000 });
+  }, { raw: true, timeout: 20000, insecure: true });
 }
 
 function liveCategories(cb) {
@@ -494,7 +513,7 @@ function probe(ch, done) {
     var ok = !err && status < 400 && (/#EXTM3U/.test(text || '') || !/^\s*</.test(text || ''));
     health[ch.url] = { ok: ok, at: Date.now() };
     done(ok);
-  }, { raw: true, peek: 512, timeout: 5000 });
+  }, { raw: true, peek: 512, timeout: 5000, insecure: true });
 }
 
 function cardForChannel(ch) {
@@ -685,6 +704,7 @@ http.createServer(function (req, res) {
     });
   }
   if (p === '/switches') { config.samsungFeed = q.feed !== '0'; config.haOff = q.ha === '0'; mediaAt = 0; haCache = null; return ok(); }
+  if (p === '/diag') return ok({ feed: feedDiag, node: typeof process !== 'undefined' ? process.version : '', tizen: !!hasTizen() });
   if (p === '/ha') return haValues(reply);
   if (p === '/ha/action') return haAction(String(q.do || ''), q.value, reply);
   if (p === '/media') return media(q.force === '1', ok);

@@ -7,18 +7,18 @@ A cinematic home screen for Samsung Tizen TVs, run as a [TizenBrew](https://gith
 - **Apps:** YouTube, Netflix, Prime Video, HDMI inputs with connected/free status, Settings
 - **Live TV:** free Tamil and English channels from the public [iptv-org](https://github.com/iptv-org/iptv) lists, in a channel guide by category. Channels that don't answer are hidden. ▲▼ or CH +/− to change channel.
 - **Movies:** Tamil and English movie channels, classic and series channels, and on-demand public-domain films from the Internet Archive
-- **New on Jellyfin:** recently added, played in the launcher's own player (progress is reported back to Jellyfin)
+- **Jellyfin:** recently added plus your full libraries (Tamil, English, Hindi Movies, Shows), played in the launcher's own player; progress is saved to your Jellyfin user so Continue watching fills up
 - **Home:** one Home Assistant climate entity (on/off, set point) and up to 6 readings; optional notifications from an HA entity
 - Settings: switch Home Assistant, notifications, the Samsung feed and Live TV on or off; Night or Day theme
 - Light: plain JavaScript, no fonts, libraries or images in the package
 - No self-update: the TV runs exactly the version you add
 
-Status: 0.1.0, written for a 2018 TV (Tizen 4.0). Tested on a computer against real Home Assistant and Jellyfin; not yet on a TV.
+Status: 0.1.1, written for a 2018 TV (Tizen 4.0) and running on one.
 
 ## Install
 
 1. Install TizenBrew on the TV ([guide](https://github.com/reisxd/TizenBrew/blob/main/docs/README.md)).
-2. In TizenBrew open **Module Manager → Add GitHub Module** and enter `kingstonbenjamin/tvhome@v0.1.0`. Always use a version tag: without one, the TV loads whatever is newest on GitHub.
+2. In TizenBrew open **Module Manager → Add GitHub Module** and enter `kingstonbenjamin/tvhome`. Only tested releases are pushed to `main`; add `@v0.1.1` to pin an exact version.
 3. Open **Home** from TizenBrew's module list.
 
 ## Set up from your phone
@@ -44,6 +44,7 @@ Status: 0.1.0, written for a 2018 TV (Tizen 4.0). Tested on a computer against r
 - The page never asks the service to open arbitrary URLs: it sends random keys for items the service fetched itself. Recent channels are only replayed if the stream is still in the published list.
 - Home Assistant actions are limited to the one climate entity you set, and temperatures to 16–30 °C.
 - Every outgoing request has a timeout and a size cap.
+- The TV's 2018 Node doesn't trust today's certificate authorities, so public, credential-free downloads (channel lists, stream checks, Internet Archive) skip certificate checks. Home Assistant and Jellyfin calls don't use that path.
 - The phone setup page needs the code shown on the TV; 5 wrong codes lock it until the launcher restarts. It travels over your Wi-Fi without encryption.
 - Jellyfin streams carry the API key in their URL (the TV's player can't send headers); they only go to your own server.
 
