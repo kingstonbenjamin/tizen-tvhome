@@ -1,0 +1,20 @@
+{
+  "name": "tvhome",
+  "version": "0.1.0",
+  "description": "Home launcher for a Samsung Tizen TV: 12-hour clock, weather, continue watching (Samsung feed + Jellyfin), free live TV and movie channels, Home Assistant. TizenBrew app module.",
+  "packageType": "app",
+  "appName": "Home",
+  "appPath": "app/index.html",
+  "serviceFile": "service/service.js",
+  "keys": [
+    "ChannelUp",
+    "ChannelDown",
+    "MediaPlayPause",
+    "MediaPlay",
+    "MediaPause",
+    "MediaStop",
+    "MediaRewind",
+    "MediaFastForward"
+  ],
+  "license": "MIT"
+}
