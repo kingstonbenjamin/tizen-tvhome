@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Home</title>
+<meta name="description" content="A cinematic home screen for Samsung Tizen TVs: continue watching, free live TV, Jellyfin and Home Assistant.">
+<style>
+  :root { --bg:#0b0c12; --ink:#f1f1f4; --muted:#9a9cab; --accent:#ff5a3c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.55 -apple-system, "Helvetica Neue", Arial, sans-serif; padding:48px 16px 70px; }
+  main { max-width:980px; margin:0 auto; }
+  h1 { font-size:52px; line-height:1; letter-spacing:-.02em; margin:0 0 12px; }
+  .lead { font-size:21px; max-width:42ch; color:var(--muted); margin:0 0 24px; }
+  .links { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 36px; }
+  .links a { font-weight:600; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink); text-decoration:none; border:2px solid var(--ink); border-radius:26px; padding:11px 20px; }
+  .links a.main { background:var(--accent); border-color:var(--accent); }
+  figure { margin:0 0 24px; }
+  figure img { width:100%; display:block; border-radius:12px; border:1px solid #23242e; }
+  figcaption { font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-top:8px; }
+  footer { margin-top:30px; color:var(--muted); font-size:15px; }
+  footer a { color:inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>TV Home</h1>
+  <p class="lead">A cinematic home screen for Samsung Tizen TVs: continue watching, free live TV, Jellyfin and your Home Assistant.</p>
+  <div class="links">
+    <a class="main" href="demo/">Live demo</a>
+    <a href="https://github.com/kingstonbenjamin/tizen-tvhome#install">Install</a>
+    <a href="https://github.com/kingstonbenjamin/tizen-tvhome">Source on GitHub</a>
+  </div>
+  <figure><img src="screenshots/continue.png" alt="Continue watching shelf with a large title and progress bar"><figcaption>Continue</figcaption></figure>
+  <figure><img src="screenshots/apps.png" alt="Apps shelf with YouTube, Netflix, Prime Video and HDMI inputs"><figcaption>Apps</figcaption></figure>
+  <footer>Demo uses sample data; use the arrow keys and Enter. Independent hobby project, not affiliated with Samsung or any app shown.</footer>
+</main>
+</body>
+</html>

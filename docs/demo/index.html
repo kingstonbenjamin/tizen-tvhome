@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: http: https:; media-src http: https: blob:; connect-src http://127.0.0.1:8197 https://api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=1920,height=1080">
+<title>Home</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="night">
+<div id="stage">
+  <div id="bg"></div>
+  <div id="backdrop"></div>
+  <canvas id="digits" width="1100" height="440"></canvas>
+  <div class="scrim"></div>
+
+  <div class="top">
+    <div class="mark">HOME</div>
+    <div class="when">
+      <div class="time"><span id="hm">--:--</span><span id="ampm"></span></div>
+      <div class="tick" id="weather"></div>
+      <div class="tick" id="guestline"></div>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="kick" id="kick"></div>
+    <div class="title" id="title"></div>
+    <div class="meta" id="meta"></div>
+    <div class="prog" id="prog"><i id="progi"></i></div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div class="shelf">
+    <div class="tabs" id="tabs"></div>
+    <div class="lane"><div class="track" id="track"></div></div>
+  </div>
+  <div id="mode"></div>
+
+  <!-- channel guide / browse -->
+  <div class="ov" id="browse">
+    <div class="gh"><span id="btitle"></span><small id="bsub"></small></div>
+    <div class="cats" id="cats"></div>
+    <div class="grid" id="grid"></div>
+    <div class="gk" id="bkeys"></div>
+  </div>
+
+  <!-- settings -->
+  <div class="ov dim" id="settings"><div class="sp">
+    <h3>Settings</h3>
+    <div class="row"><span>Set up from your phone</span><span id="phone">Starting&hellip;</span></div>
+    <div class="row"><span>Code</span><span class="code" id="code">&ndash;</span></div>
+    <div class="row"><span>Check</span><span id="diag">&ndash;</span></div>
+    <div class="sw" id="switches">
+      <div data-act="toggle" data-key="ha">Home Assistant<b id="v-ha"></b></div>
+      <div data-act="toggle" data-key="notices">HA notifications<b id="v-notices"></b></div>
+      <div data-act="toggle" data-key="feed">Samsung feed<b id="v-feed"></b></div>
+      <div data-act="toggle" data-key="live">Live TV &amp; Movies<b id="v-live"></b></div>
+      <div data-act="theme">Theme<b id="v-theme"></b></div>
+      <div data-act="close">Close</div>
+    </div>
+  </div></div>
+
+  <!-- remove from Continue watching -->
+  <div class="ov dim" id="menu"><div class="sp small">
+    <h3 id="menutitle"></h3>
+    <div class="sw" id="menubtns">
+      <div data-act="forget">Remove from Continue watching</div>
+      <div data-act="cancel">Cancel</div>
+    </div>
+  </div></div>
+
+  <div id="toast"></div>
+</div>
+<!-- player: outside #stage so the video fills the real screen, whatever size the TV reports -->
+<div class="player" id="player">
+  <video id="video" preload="none"></video>
+  <div id="playerui">
+    <div class="banner" id="banner">
+      <div class="lg" id="plogo"></div>
+      <div class="bt"><b id="ptitle"></b><span id="psub"></span></div>
+      <div class="pbar" id="pbar"><i id="pbari"></i></div>
+      <div class="nav" id="pkeys"></div>
+    </div>
+    <div class="pmsg" id="pmsg"></div>
+  </div>
+</div>
+<script src="main.js"></script>
+</body>
+</html>

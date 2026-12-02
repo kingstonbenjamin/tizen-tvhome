@@ -1,6 +1,23 @@
 # TV Home
 
-A cinematic home screen for Samsung Tizen TVs, run as a [TizenBrew](https://github.com/reisxd/TizenBrew) app module. The focused item fills the screen; one tabbed shelf runs along the bottom.
+A cinematic home screen for Samsung Tizen TVs: continue watching, free live TV, Jellyfin and your Home Assistant, all in one screen you drive with the remote.
+
+![TV Home showing a Continue watching shelf](docs/screenshots/continue.png)
+
+**[Try the live demo](https://kingstonbenjamin.github.io/tizen-tvhome/demo/)**: the real screen running on sample data in your browser (arrow keys and Enter).
+
+It runs as a [TizenBrew](https://github.com/reisxd/TizenBrew) app module. The focused item fills the screen; one tabbed shelf runs along the bottom.
+
+## Where should I go?
+
+| I want to | Go to |
+|---|---|
+| See it first | [the live demo](https://kingstonbenjamin.github.io/tizen-tvhome/demo/) |
+| Put it on my TV | [Install](#install) |
+| Connect Home Assistant or Jellyfin | [Set up from your phone](#set-up-from-your-phone) |
+| Know what it can see | [Privacy and security](#privacy-and-security) |
+
+## Features
 
 - 12-hour clock with a digit-field background, current weather and the rest of today ([Open-Meteo](https://open-meteo.com), no account)
 - **Continue:** Samsung's own on-TV "Continue Watching" feed (Netflix, Prime Video, YouTube where the app publishes it) plus Jellyfin Continue watching and Next up. Hold OK on a Jellyfin title to remove it.
@@ -13,13 +30,17 @@ A cinematic home screen for Samsung Tizen TVs, run as a [TizenBrew](https://gith
 - Light: plain JavaScript, no fonts, libraries or images in the package
 - No self-update: the TV runs exactly the version you add
 
-Status: 0.1.2, written for a 2018 TV (Tizen 4.0) and running on one.
+Status: 0.1.3, written for a 2018 TV (Tizen 4.0) and running on one.
 
 ## Install
 
-1. Install TizenBrew on the TV ([guide](https://github.com/reisxd/TizenBrew/blob/main/docs/README.md)).
-2. In TizenBrew open **Module Manager → Add GitHub Module** and enter `kingstonbenjamin/tvhome`. Only tested releases are pushed to `main`; add `@v0.1.2` to pin an exact version.
+**What you need:** a Samsung Tizen TV from 2017 or newer (tested on a 2018 Series 7), a Mac or Windows computer on the same Wi-Fi for the one-time install, and the TV's remote. Nothing else: no Samsung account.
+
+1. **Install TizenBrew on the TV** (once; skip this if you already have it). On the TV: Home, open Apps, type `12345`, switch Developer mode on, enter your computer's IP address as Host PC IP, then unplug the TV for about 15 seconds. Then run the [TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller/releases/latest) on the computer and follow its steps. Full guide: [TizenBrew docs](https://github.com/reisxd/TizenBrew/blob/main/docs/README.md). If TV Home won't start afterwards, set Host PC IP to `127.0.0.1`. Turn Developer mode off when you are done with it.
+2. In TizenBrew open **Module Manager → Add GitHub Module** and enter `kingstonbenjamin/tizen-tvhome@v0.1.3`. The `@v0.1.3` pins that exact version, so the TV never changes unless you change it.
 3. Open **Home** from TizenBrew's module list.
+
+**Update:** remove the module in Module Manager and add it again with the new tag. See the [changelog](CHANGELOG.md).
 
 ## Set up from your phone
 
@@ -60,7 +81,15 @@ Live channels come from iptv-org's lists of publicly available streams; the laun
 
 ## Try it on a computer
 
-Serve the folder (for example `python3 -m http.server 8766`) and open `http://127.0.0.1:8766/app/index.html`. Without the TV service it shows sample data; press S for Settings.
+Use the [live demo](https://kingstonbenjamin.github.io/tizen-tvhome/demo/), or serve the folder (for example `python3 -m http.server 8766`) and open `http://127.0.0.1:8766/app/index.html`. Without the TV service it shows sample data; press S for Settings.
+
+## Not affiliated
+
+TV Home is an independent hobby project. It is not made, endorsed or supported by Samsung, TizenBrew, Netflix, Amazon, Google, Jellyfin or Home Assistant. Names are used only to say what it works with.
+
+## Help
+
+Questions and bugs: open an issue (the form lists what to include). Security problems: see [SECURITY.md](SECURITY.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
